@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>千里江山图 · Three.js 实时青绿山水 3D 世界</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body, #app {
+        width: 100%; height: 100%; overflow: hidden;
+        background: #ddd0b0;
+        font-family: "PingFang SC", "Hiragino Sans GB", "Noto Serif SC", serif;
+      }
+      canvas { display: block; width: 100%; height: 100%; }
+
+      /* Subtle classical title seal at top-left */
+      .seal-title {
+        position: fixed; left: 26px; top: 24px; z-index: 10;
+        display: flex; align-items: center; gap: 12px;
+        padding: 10px 18px; border-radius: 999px;
+        background: rgba(246, 239, 222, 0.78);
+        border: 1.5px solid rgba(58, 70, 75, 0.28);
+        backdrop-filter: blur(8px);
+        color: #1f2e34; pointer-events: none;
+        box-shadow: 0 8px 24px rgba(42, 59, 63, 0.12);
+      }
+      .seal-mark {
+        width: 26px; height: 26px; border-radius: 6px;
+        background: #a63429; color: #f6efde;
+        font-size: 13px; font-weight: 800;
+        display: grid; place-items: center;
+      }
+      .seal-title h1 { font-size: 17px; font-weight: 800; letter-spacing: 0.12em; }
+      .seal-title span { font-size: 12px; color: #4e636a; font-family: ui-monospace, monospace; }
+
+      /* Minimalist Song-scroll HUD panel at top-right */
+      .hud {
+        position: fixed; right: 24px; top: 24px; z-index: 10;
+        width: 262px; padding: 14px 16px; border-radius: 16px;
+        background: rgba(246, 239, 222, 0.82);
+        border: 1.5px solid rgba(58, 70, 75, 0.28);
+        backdrop-filter: blur(10px);
+        color: #1f2e34;
+        box-shadow: 0 12px 30px rgba(42, 59, 63, 0.14);
+        font-family: "PingFang SC", -apple-system, sans-serif;
+      }
+      .hud-row { display: flex; gap: 8px; margin-bottom: 12px; }
+      .btn {
+        flex: 1; padding: 7px 10px; border-radius: 10px;
+        border: 1.5px solid rgba(44, 125, 160, 0.45);
+        background: rgba(255, 255, 255, 0.65); color: #1f2e34;
+        font-size: 12.5px; font-weight: 700; cursor: pointer;
+        transition: all 0.18s ease;
+      }
+      .btn.active { background: #2c7da0; color: #fff; border-color: #1d5772; }
+      .btn:hover { filter: brightness(0.96); }
+      .control { margin-top: 9px; }
+      .control-head {
+        display: flex; justify-content: space-between;
+        font-size: 12px; font-weight: 600; color: #364950; margin-bottom: 4px;
+      }
+      .control input[type="range"] {
+        width: 100%; accent-color: #2c7da0; cursor: pointer;
+      }
+      .hint {
+        margin-top: 10px; padding-top: 8px;
+        border-top: 1px dashed rgba(58, 70, 75, 0.22);
+        font-size: 11px; color: #5b6d73; text-align: center;
+      }
+
+      /* 2D Scroll Intro Curtain */
+      .intro-curtain {
+        position: fixed; inset: 0; z-index: 20; pointer-events: none;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: radial-gradient(circle at 50% 45%, rgba(221, 208, 176, 0.45), rgba(188, 166, 120, 0.94));
+        transition: opacity 1.8s ease;
+      }
+      .intro-curtain.hidden { opacity: 0; }
+      .intro-curtain h2 {
+        font-size: 46px; letter-spacing: 0.35em; color: #1f2e34;
+        text-shadow: 0 2px 16px rgba(246, 239, 222, 0.9);
+      }
+      .intro-curtain p {
+        margin-top: 12px; font-size: 15px; letter-spacing: 0.22em; color: #46585e;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div class="seal-title">
+      <div class="seal-mark">青</div>
+      <div>
+        <h1>千里江山图</h1>
+        <span>Three.js · GLSL 实时青绿山水</span>
+      </div>
+    </div>
+
+    <aside class="hud" id="hud">
+      <div class="hud-row">
+        <button id="btn-fly" class="btn active">自动巡航</button>
+        <button id="btn-orbit" class="btn">自由漫游</button>
+      </div>
+      <div class="control">
+        <div class="control-head"><span>山体海拔</span><span id="val-height">42</span></div>
+        <input id="range-height" type="range" min="24" max="58" step="1" value="42" />
+      </div>
+      <div class="control">
+        <div class="control-head"><span>石青浓度</span><span id="val-azurite">1.00</span></div>
+        <input id="range-azurite" type="range" min="0.3" max="1.4" step="0.05" value="1.0" />
+      </div>
+      <div class="control">
+        <div class="control-head"><span>绢本雾气</span><span id="val-fog">0.0052</span></div>
+        <input id="range-fog" type="range" min="0.0020" max="0.0110" step="0.0004" value="0.0052" />
+      </div>
+      <div class="control">
+        <div class="control-head"><span>巡航速度</span><span id="val-speed">1.0x</span></div>
+        <input id="range-speed" type="range" min="0.2" max="2.2" step="0.1" value="1.0" />
+      </div>
+      <div class="hint">自由模式下拖拽旋转 · 滚轮缩放 · 右键平移</div>
+    </aside>
+
+    <div class="intro-curtain" id="intro-curtain">
+      <h2>千里江山图</h2>
+      <p>以代码入画 · 实时三维青绿山水</p>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
